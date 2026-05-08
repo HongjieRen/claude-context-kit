@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# catchup — deep context restore for Claude Code sessions
+# Usage: bin/catchup [recent|branch|full|files <pattern>]
+set -euo pipefail
+
+SCOPE="${1:-recent}"
+PROJECT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$PROJECT_DIR"
+
+SEP() { printf '\n---\n\n'; }
+
+print_recent() {
+  echo "## HANDOFF.md (full)"
+  if [[ -f "HANDOFF.md" ]]; then
+    cat HANDOFF.md
+  else
+    echo "(not found — run /compact to generate)"
+  fi
+  SEP
+
+  echo "## Working tree"
+  git status --short 2>/dev/null || echo "(no git)"
+  SEP
+
+  echo "## Test result"
+  if [[ -f ".omc/state/last-test-result.txt" ]]; then
+    cat ".omc/state/last-test-result.txt"
+  else
+    echo "(not recorded)"
+  fi
+  SEP
+
+  local iss_file=".claude/state/current-issue.txt"
+  if [[ -f "$iss_file" ]]; then
+    local iss
+    iss=$(tr -d '[:space:]' < "$iss_file")
+    if [[ -n "$iss" ]]; then
+      echo "## GitHub session issue #${iss} — last 5 comments"
+      gh issue view "$iss" --comments --json comments \
+        --jq '.comments[-5:] | .[] | "### \(.createdAt)\n\(.body)\n"' 2>/dev/null \
+        || echo "(gh CLI unavailable or issue not found)"
+    fi
+  fi
+}
+
+print_branch() {
+  local base_branch
+  base_branch=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's|.*/||' || echo "main")
+
+  echo "## Branch commits vs ${base_branch}"
+  git log "${base_branch}..HEAD" --oneline --stat 2>/dev/null \
+    || echo "(no commits ahead of ${base_branch})"
+  SEP
+
+  echo "## Diff stat vs ${base_branch}"
+  git diff "${base_branch}...HEAD" --stat 2>/dev/null || echo "(no diff)"
+}
+
+print_full() {
+  print_recent
+  SEP
+  print_branch
+  SEP
+  echo "## Directory structure"
+  if command -v tree &>/dev/null; then
+    tree -L 2 . 2>/dev/null || true
+  else
+    find . -maxdepth 2 -not -path './.git/*' -type f 2>/dev/null | sort | head -60
+  fi
+}
+
+print_files() {
+  local pattern="${2:-}"
+  if [[ -z "$pattern" ]]; then
+    echo "Usage: bin/catchup files <pattern>"
+    exit 1
+  fi
+  echo "## Files matching: ${pattern}"
+  local files
+  files=$(find . -path "./.git" -prune -o -name "$pattern" -print 2>/dev/null | head -20)
+  if [[ -z "$files" ]]; then
+    echo "(no files found)"
+    exit 0
+  fi
+  echo "$files"
+  SEP
+  echo "## Recent git log for matching files"
+  while IFS= read -r f; do
+    echo "### $f"
+    git log --oneline -5 -- "$f" 2>/dev/null || true
+  done <<< "$files"
+}
+
+case "$SCOPE" in
+  recent)  print_recent ;;
+  branch)  print_branch ;;
+  full)    print_full ;;
+  files)   print_files "$@" ;;
+  *)
+    echo "Usage: bin/catchup [recent|branch|full|files <pattern>]"
+    echo ""
+    echo "  recent  (default)  Full HANDOFF.md + modified files + test result + issue comments"
+    echo "  branch             All commits and diff vs main/master"
+    echo "  full               recent + branch + directory structure"
+    echo "  files <pattern>    Recent git history for files matching pattern"
+    exit 1
+    ;;
+esac

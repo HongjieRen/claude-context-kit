@@ -1,0 +1,4 @@
+HANDOFF.md
+.claude/state/
+.omc/state/last-test-result.txt
+*.tmp.*

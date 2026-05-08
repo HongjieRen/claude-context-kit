@@ -1,0 +1,57 @@
+{
+  "hooks": {
+    "PreToolUse": [],
+    "PostToolUse": [],
+    "UserPromptSubmit": [],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'exec \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/sessionstart-context.sh\"'",
+            "timeout": 3000
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'exec \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/stop-issue-comment.sh\"'",
+            "timeout": 8000
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'exec \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/precompact-handoff.sh\" manual'",
+            "timeout": 8000
+          }
+        ]
+      },
+      {
+        "matcher": "auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'exec \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/precompact-handoff.sh\" auto'",
+            "timeout": 8000
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  }
+}
