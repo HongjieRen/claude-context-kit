@@ -100,5 +100,13 @@ open('$TMP', 'w').write(txt)
 " 2>/dev/null || true
 fi
 
+# Archive the prior HANDOFF.md before overwriting, so /catchup can show drift signals.
+if [[ -f "$OUT" ]]; then
+  mkdir -p .handoff-history
+  cp "$OUT" ".handoff-history/${NOW//:/-}.md" 2>/dev/null || true
+  # Keep only the 20 most recent archives.
+  ls -1t .handoff-history/*.md 2>/dev/null | tail -n +21 | xargs -I {} rm -f {} 2>/dev/null || true
+fi
+
 mv "$TMP" "$OUT"
 printf 'precompact-handoff: wrote %s (%d bytes)\n' "$OUT" "$(wc -c < "$OUT")" >&2

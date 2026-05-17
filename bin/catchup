@@ -41,6 +41,13 @@ print_recent() {
         || echo "(gh CLI unavailable or issue not found)"
     fi
   fi
+
+  if [[ -d .handoff-history ]]; then
+    SEP
+    echo "## Previous HANDOFFs (last 3)"
+    ls -1t .handoff-history/*.md 2>/dev/null | head -3 \
+      | sed -E 's|.handoff-history/||; s|\.md$||; s|^|  - |'
+  fi
 }
 
 print_branch() {
