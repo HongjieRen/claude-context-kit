@@ -39,6 +39,7 @@ chmod +x your-project/.claude/hooks/lib/*.sh
 
 ```
 HANDOFF.md
+.handoff-history/
 .claude/state/
 ```
 
